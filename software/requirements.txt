@@ -1,0 +1,9 @@
+numpy
+opencv-python
+Pillow
+pyserial
+
+# Optional: needed only for importing PDF files in the Studio.
+# Either one of these two is enough.
+PyMuPDF
+pypdfium2
