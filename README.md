@@ -6,6 +6,21 @@ FAST-NUCES Islamabad.
 
 ![Full machine](docs/images/01_full_machine.jpg)
 
+## Quickstart
+
+Requires Python 3.9 or newer, and the Arduino IDE (for firmware flashing).
+
+```bash
+git clone https://github.com/Arqam-4/CNC-Pen_Plotter.git
+cd CNC-Pen_Plotter/software
+pip install -r requirements.txt
+python cnc_plotter_studio.py
+```
+
+You should see the CNC Plotter Studio window open. That's the desktop app
+used to turn an image, PDF, or text into G-code and stream it to the
+plotter over USB.
+
 ## Overview
 
 This is a 2040 V-slot aluminum-extrusion CNC XY pen plotter driven by an
@@ -20,6 +35,70 @@ machine over USB.
 | **Controller** | Arduino Uno running `GrblServoCpp` (C++ port of Grbl 1.1f) |
 | **Pen control** | `M3 S200` = pen UP (default) · `M3 S90` = pen DOWN |
 | **Motors** | 2x NEMA-17 stepper motors (X and Y), 1x SG-90 servo (pen lift) |
+
+## Key features
+
+- Converts images, PDFs, SVGs, typed text, handwriting, and freehand
+  drawings into G-code, so you don't hand-write toolpaths.
+- 2-Opt path optimizer cuts pen-up travel by 21.3% over a plain
+  Nearest-Neighbor ordering, so jobs finish faster.
+- Job Estimator and an animated bed preview show distance, time, and the
+  toolpath before anything is sent to the machine.
+- Direct USB streaming with pause, resume, skip-line, and auto-resume
+  after an Arduino reset, so a dropped connection doesn't ruin a job.
+- Built-in offline AI extras: Minimax Tic-Tac-Toe, a maze generator with
+  an A* solver, and CSV/equation polynomial regression plotting.
+
+## Prerequisites
+
+| Tool | Version | Check it's installed |
+|---|---|---|
+| Python | 3.9 or newer | `python --version` |
+| Arduino IDE | 2.x | `arduino-cli version` (or open the IDE) |
+| pip | any recent | `pip --version` |
+
+Optional, only if you want PDF import in the Studio: `PyMuPDF` or
+`pypdfium2` (either is enough, both are in `requirements.txt`).
+
+## Installation
+
+```bash
+git clone https://github.com/Arqam-4/CNC-Pen_Plotter.git
+cd CNC-Pen_Plotter/software
+pip install -r requirements.txt
+```
+
+Check it worked:
+
+```bash
+python cnc_plotter_studio.py --help
+```
+
+This should print the command-line options (`--send`, `--serial-port`,
+etc.) without errors.
+
+## Usage
+
+| Task | Command |
+|---|---|
+| Open the Studio GUI | `python cnc_plotter_studio.py` |
+| Stream a G-code file directly over USB | `python cnc_plotter_studio.py --send drawing.gcode --serial-port /dev/ttyUSB0` |
+| Pause / resume while streaming | Press `P` or `Space` in the terminal, or use the GUI's Pause button |
+
+## Configuration
+
+These are the machine constants used by the Studio when generating
+G-code (set in `software/cnc_plotter_studio.py`, near the top of the file):
+
+| Setting | Default | What it changes |
+|---|---|---|
+| `MAX_X_MM` | 230.0 | Maximum X travel (mm); jobs are clamped to this |
+| `MAX_Y_MM` | 190.0 | Maximum Y travel (mm); jobs are clamped to this |
+| `PEN_UP_S` | 200 | Servo PWM value for pen-up (`M3 S200`) |
+| `PEN_DOWN_S` | 90 | Servo PWM value for pen-down (`M3 S90`) |
+| `PEN_WAIT_SECONDS` | 0.55 | Dwell time after a pen up/down move, before the next travel |
+| `MAX_REQUESTED_FEED_MM_MIN` | 1000.0 | Feed rate cap requested in G-code |
+| `GRBL_AXIS_MAX_MM_MIN` | 500.0 | Real GRBL `$110`/`$111` axis speed cap, used for time estimates |
 
 ## Team (Section AI-C)
 
@@ -48,7 +127,7 @@ CNC_Pen_Plotter/
 ├── docs/
 │   ├── report/                Final project report (PDF)
 │   ├── images/                Build photos and wiring diagram
-│   └── demo/                  Place the demo video here (see its README)
+│   └── demo/                  Demonstration_Video.mp4
 ```
 
 ## Hardware
@@ -140,15 +219,8 @@ and build/verification notes, are in [`firmware/README.md`](firmware/README.md).
 ## Software: CNC Plotter Studio
 
 [`software/cnc_plotter_studio.py`](software/cnc_plotter_studio.py) is the
-desktop app used to generate and stream G-code.
-
-**Setup:**
-
-```bash
-cd software
-pip install -r requirements.txt
-python cnc_plotter_studio.py
-```
+desktop app used to generate and stream G-code. See [Quickstart](#quickstart)
+above for setup.
 
 **Software pipeline:**
 
@@ -182,8 +254,7 @@ python cnc_plotter_studio.py --send drawing.gcode --serial-port /dev/ttyUSB0
 
 ## Demo video
 
-See [`docs/demo/`](docs/demo/) — add `Demonstration_Video.mp4` there and
-link it from this section.
+[Watch the demo video](docs/demo/Demonstration_Video.mp4)
 
 ## Project report
 
@@ -199,7 +270,32 @@ results, and challenges) is in
   AST security, Web Dashboard routes)
 - Work envelope clamped and verified: 0 ≤ X ≤ 230 mm, 0 ≤ Y ≤ 190 mm
 
-## Future scope
+## Troubleshooting
 
-- X/Y limit switches for `$H` homing
-- Closed-loop camera verification for automated alignment
+| Problem | Fix |
+|---|---|
+| Studio window doesn't open, `ModuleNotFoundError` | Run `pip install -r requirements.txt` inside the `software/` folder again; make sure you're using the same Python you installed the packages into. |
+| `--serial-port` fails to connect | Confirm the Uno's port name (`/dev/ttyUSB0` on Linux, `COMx` on Windows), and close UGS or the Arduino IDE's Serial Monitor first — only one program can hold the port at a time. |
+| PDF import fails | Install `PyMuPDF` or `pypdfium2` (`pip install PyMuPDF`); only one of the two is required. |
+| Pen drags instead of lifting between strokes | Check the `PEN_UP_S` / `PEN_DOWN_S` servo values and `PEN_WAIT_SECONDS` dwell in `cnc_plotter_studio.py` against your servo's actual horn travel, and re-check the pen holder's clearance. |
+
+## Contributing
+
+This was a team course project and isn't actively maintained as an open
+contribution target, but issues and pull requests are welcome. To
+propose a change: fork the repo, make your change in `software/` or
+`firmware/`, and open a pull request describing what you tested it on
+(OS, Python version, and whether you ran it on physical hardware).
+
+## Roadmap
+
+- Install X/Y limit switches for `$H` homing
+- Add closed-loop camera verification for automated alignment
+
+## License
+
+No license file is included in this repository. The `firmware/GrblServoCpp`
+folder is a port of Grbl and carries its own GPL-3.0-or-later terms; see
+[`firmware/COPYING`](firmware/COPYING) for the full text. All other code and
+assets in this repository default to standard copyright (all rights
+reserved) unless you add a LICENSE file.
