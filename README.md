@@ -31,10 +31,16 @@ machine over USB.
 
 | | |
 |---|---|
-| **Work envelope** | X: 0–230 mm, Y: 0–190 mm (positive quadrant only) |
+| **Work envelope** | X: 0–230 mm, Y: 0–190 mm, strictly positive quadrant only |
+| **Start position** | Always (0, 0) at power-on; the machine never accepts a negative X or Y move |
 | **Controller** | Arduino Uno running `GrblServoCpp` (C++ port of Grbl 1.1f) |
-| **Pen control** | `M3 S200` = pen UP (default) · `M3 S90` = pen DOWN |
+| **Pen control** | `M3 S200` = pen UP (default at start) · `M3 S90` = pen DOWN |
 | **Motors** | 2x NEMA-17 stepper motors (X and Y), 1x SG-90 servo (pen lift) |
+
+The plotter always starts at work zero (0, 0) with the pen up. Every
+exported job stays inside 0 ≤ X ≤ 230 mm and 0 ≤ Y ≤ 190 mm — negative or
+out-of-bounds coordinates are rejected rather than clamped silently
+into range.
 
 ## Key features
 
@@ -46,8 +52,34 @@ machine over USB.
   toolpath before anything is sent to the machine.
 - Direct USB streaming with pause, resume, skip-line, and auto-resume
   after an Arduino reset, so a dropped connection doesn't ruin a job.
-- Built-in offline AI extras: Minimax Tic-Tac-Toe, a maze generator with
-  an A* solver, and CSV/equation polynomial regression plotting.
+
+### Bonus offline AI modules
+
+Beyond the core image/text-to-G-code pipeline, the Studio ships seven
+extra modules, all generated and simulated fully offline:
+
+1. **Calibration Test-Pattern Generator** — plots a 50 x 50 mm square
+   with 70.71 mm diagonals, a circle, and a pen-lift gap check, to
+   verify the machine's real-world scale and servo timing.
+2. **AI Maze Generator + A\* Solver** — generates a random maze, then
+   plots both the maze walls and the shortest path an A* search finds
+   through it (with a pen-color swap between the two).
+3. **Equation & CSV Regression Plotter** — plots X/Y axes, a CSV or
+   typed data set as scatter points, and a `numpy`-fitted linear
+   regression line over it.
+4. **Page Composer** — lays out a logo/emblem and a block of text (for
+   example a team heading and member names) together as one aligned,
+   single-page job.
+5. **Photo Hatch-Shading Mode** — renders shaded regions of a photo or
+   3D-style image as density-modulated diagonal cross-hatching instead
+   of flat fills.
+6. **External .svg & .gcode Importer** — imports an existing vector
+   `.svg` or a raw `.gcode` file directly as a single-stroke toolpath
+   (no duplicate Canny-edge outlines), with the same 0–230 mm /
+   0–190 mm bounds check applied to it.
+7. **Minimax Tic-Tac-Toe** — an unbeatable Tic-Tac-Toe AI you play
+   against on paper: the Studio plots the grid, then plots its move
+   after each of yours.
 
 ## Prerequisites
 
@@ -215,6 +247,18 @@ compiles like any other library.
 
 Full details, including the project's pen-up/pen-down G-code convention
 and build/verification notes, are in [`firmware/README.md`](firmware/README.md).
+
+**Manual jogging (in UGS):** to nudge the pen by hand instead of running a
+full job, send these directly from Universal Gcode Sender's command line:
+
+```
+$J=G21G91X10F5000   # jog +10 mm on X
+$J=G21G91Y10F5000   # jog +10 mm on Y
+```
+
+Use a negative value (e.g. `X-10`) to jog the other way, as long as the
+resulting position stays within 0–230 mm (X) and 0–190 mm (Y) — the
+machine will not move to a negative X or Y position.
 
 ## Software: CNC Plotter Studio
 
